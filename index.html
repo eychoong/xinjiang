@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northern Xinjiang road trip</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self' https://api.github.com https://api.open-meteo.com https://archive-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a56a8">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="locked">
+<div id="gate" hidden>
+  <form>
+    <h1><b lang="zh">北疆自驾</b>Northern Xinjiang road trip</h1>
+    <input type="text" name="username" autocomplete="username" value="trip" hidden>
+    <label for="g-pass">Group password</label><input id="g-pass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false">
+    <p id="g-err" role="alert" hidden></p>
+    <button>Open the trip</button>
+    <p class="hint">You only need to enter it once on this phone.</p>
+  </form>
+  <p id="g-old" hidden>This browser is too old to open the trip. Update it, or use a current version of Chrome, Edge, Safari or Firefox.</p>
+</div>
+<header>
+  <div class="top">
+    <a class="brand" href="#trip"><b id="t-zh" lang="zh">北疆自驾</b><span id="t-en">Northern Xinjiang road trip</span></a>
+    <nav aria-label="Sections" id="nav"></nav>
+    <div class="acts"><span id="sync" hidden></span><button id="undo" data-a="undo" hidden>Undo</button><button id="edit" data-a="edit" aria-pressed="false">Edit</button><button data-a="share">Share</button></div>
+  </div>
+  <div id="strip" role="group" aria-label="Elevation profile by day"></div>
+</header>
+<main id="main">
+  <div id="view"></div>
+  <aside id="mapwrap"><div id="map" aria-label="Route map"></div><p id="pickbar" hidden><span>Tap the map to place the pin.</span><button data-a="pickcancel">Cancel</button></p></aside>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="vendor/leaflet.js"></script>
+<script src="data/climate.js"></script>
+<script src="data/roads.js"></script>
+<script src="data/relief.js"></script>
+<script src="lock.js"></script>
+</body>
+</html>
