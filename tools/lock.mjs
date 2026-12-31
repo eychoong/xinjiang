@@ -1,8 +1,8 @@
-// Opens and closes the locked trip content (data/locked.txt), so it can be edited on a computer.
-//   TRIP_PASSWORD='...' node tools/lock.mjs open    writes private/content.json (never committed)
-//   TRIP_PASSWORD='...' node tools/lock.mjs close   locks private/content.json again with the same key
+// Opens and closes the locked trip content (data/locked*.txt), so it can be edited on a computer.
+//   TRIP_PASSWORD='...' node tools/lock.mjs open    writes private/content*.json (never committed)
+//   TRIP_PASSWORD='...' node tools/lock.mjs close   locks private/content*.json again with the same key
 //   TRIP_PASSWORD='...' node tools/lock.mjs new     makes a new key and password; syncing must then be turned on again
-import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
+import {readFileSync, writeFileSync, mkdirSync, readdirSync} from 'node:fs';
 import {deflateRawSync, inflateRawSync} from 'node:zlib';
 const root = new URL('../', import.meta.url), at = p => new URL(p, root), {subtle} = crypto, cmd = process.argv[2], pass = process.env.TRIP_PASSWORD;
 if (!['open', 'close', 'new'].includes(cmd) || !pass) { console.error("Usage: TRIP_PASSWORD='...' node tools/lock.mjs open|close|new"); process.exit(1); }
@@ -22,5 +22,7 @@ if (cmd === 'new') {
   try { raw = await dec(await wrap(un(lock.salt), lock.n), lock.key); } catch { console.error('That password does not open the trip.'); process.exit(1); }
 }
 const k = await aes(raw);
-if (cmd === 'open') { mkdirSync(at('private/'), {recursive:true}); writeFileSync(at('private/content.json'), JSON.stringify(JSON.parse(inflateRawSync(await dec(k, readFileSync(at('data/locked.txt'), 'utf8')))), null, 1)); console.log('Opened: private/content.json'); }
-else { writeFileSync(at('data/locked.txt'), await enc(k, deflateRawSync(JSON.stringify(JSON.parse(readFileSync(at('private/content.json'), 'utf8')))))); console.log('Locked: data/locked.txt'); }
+// data/locked.txt is the 11-day plan, data/locked-<name>.txt any other plan
+const names = (dir, re) => { try { return readdirSync(at(dir)).map(f => f.match(re)?.[1]).filter(x => x !== undefined); } catch { return []; } };
+if (cmd === 'open') { mkdirSync(at('private/'), {recursive:true}); for (const n of names('data/', /^locked([\w-]*)\.txt$/)) { writeFileSync(at(`private/content${n}.json`), JSON.stringify(JSON.parse(inflateRawSync(await dec(k, readFileSync(at(`data/locked${n}.txt`), 'utf8')))), null, 1)); console.log(`Opened: private/content${n}.json`); } }
+else for (const n of names('private/', /^content([\w-]*)\.json$/)) { writeFileSync(at(`data/locked${n}.txt`), await enc(k, deflateRawSync(JSON.stringify(JSON.parse(readFileSync(at(`private/content${n}.json`), 'utf8')))))); console.log(`Locked: data/locked${n}.txt`); }

@@ -1,8 +1,10 @@
 'use strict';
 // The front door. The trip content is stored encrypted; the group password opens it.
-// The group's edits live, also encrypted, in trip.txt on the trip-data branch of the repository.
+// The group's edits live, also encrypted, in trip.txt (or trip-<plan>.txt) on the trip-data branch of the repository.
 {
-const $ = s => document.querySelector(s), {subtle} = crypto, API = 'https://api.github.com/repos/', BRANCH = 'trip-data', FILE = 'trip.txt';
+const $ = s => document.querySelector(s), {subtle} = crypto, API = 'https://api.github.com/repos/', BRANCH = 'trip-data';
+// Each plan has its own page, locked content, road network and saved edits. All share one password and one GitHub key.
+const root = new URL('.', document.currentScript.src).href, plan = document.documentElement.dataset.plan || '', sfx = plan && '-' + plan, FILE = `trip${sfx}.txt`;
 const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const b64 = b => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); };
 const un = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
@@ -15,7 +17,7 @@ const inflate = b => new Response(new Blob([b]).stream().pipeThrough(new Decompr
 
 let lock = null, raw = null, key = null, token = null;
 const newest = l => { const m = JSON.parse(mem.get('xj-lock') || 'null'); return !l || (m && m.rev > l.rev && m.repo === l.repo) ? m : l; }; // GitHub Pages takes a minute to serve a new lock file
-const getLock = async () => { let l = null; try { const r = await fetch('lock.json', {cache:'no-cache'}); if (r.ok) l = await r.json(); } catch {} return newest(l); };
+const getLock = async () => { let l = null; try { const r = await fetch(root + 'lock.json', {cache:'no-cache'}); if (r.ok) l = await r.json(); } catch {} return newest(l); };
 const readToken = async () => { token = lock.sync ? U.decode(await dec(key, lock.sync)) : null; };
 const err = (code, m) => Object.assign(new Error(m || code), {code});
 const api = async (path, o = {}, t = token) => {
@@ -27,10 +29,10 @@ const api = async (path, o = {}, t = token) => {
 };
 const trip = `/contents/${FILE}`;
 const VAULT = window.VAULT = {
-  get on() { return !!token; }, get repo() { return lock.repo; },
+  root, sfx, get on() { return !!token; }, get repo() { return lock.repo; },
   // A friend may have unlocked before syncing was turned on, or the key may have been replaced since.
   async refresh() { const l = await getLock(); if (l && l.rev > lock.rev) { const was = lock; lock = l; try { await readToken(); mem.set('xj-lock', JSON.stringify(l)); } catch { lock = was; } } return !!token; },
-  async pull(etag) { const r = await api(`${trip}?ref=${BRANCH}`, {etag}); return r.same ? r : {etag:r.etag, sha:r.sha, data:JSON.parse(U.decode(await dec(key, U.decode(un(r.content)))))}; },
+  async pull(etag, fresh) { let r; try { r = await api(`${trip}?ref=${BRANCH}`, {etag}); } catch (e) { if (e.code === 'none' && fresh) return {data:{}, sha:null}; throw e; } return r.same ? r : {etag:r.etag, sha:r.sha, data:JSON.parse(U.decode(await dec(key, U.decode(un(r.content)))))}; },
   async push(data, sha) { const r = await api(trip, {method:'PUT', body:{message:'Update the trip', branch:BRANCH, content:b64(T.encode(await enc(key, T.encode(JSON.stringify(data))))), ...(sha ? {sha} : {})}}); return r.content.sha; },
   // Checks a GitHub key, prepares the storage branch, then saves the key (encrypted) and any new password in lock.json.
   async setup(t, pass, data) {
@@ -43,7 +45,8 @@ const VAULT = window.VAULT = {
       if (!mine) {
         const body = await enc(key, T.encode(JSON.stringify(data)));
         if (old) await api(trip, {method:'PUT', body:{message:'Start the trip again', branch:BRANCH, content:b64(T.encode(body)), sha:old.sha}}, t);
-        else {
+        else try { await api(trip, {method:'PUT', body:{message:'Start the shared trip', branch:BRANCH, content:b64(T.encode(body))}}, t); } catch (e) { // no such branch yet
+          if (e.code !== 'none') throw e;
           const tree = await api('/git/trees', {method:'POST', body:{tree:[{path:FILE, mode:'100644', type:'blob', content:body}]}}, t);
           const c = await api('/git/commits', {method:'POST', body:{message:'Start the shared trip', tree:tree.sha, parents:[]}}, t);
           await api('/git/refs', {method:'POST', body:{ref:'refs/heads/' + BRANCH, sha:c.sha}}, t);
@@ -57,15 +60,15 @@ const VAULT = window.VAULT = {
     await api('/contents/lock.json', {method:'PUT', body:{message:t ? 'Turn on syncing' : 'Change the group password', branch:'main', content:b64(T.encode(JSON.stringify(l, null, 1) + '\n')), sha:cur.sha}}, use);
     lock = l; mem.set('xj-lock', JSON.stringify(l)); await readToken();
   },
-  forget() { for (const k of ['xj-key', 'xj-lock', 'xj-trip-v1', 'xj-synced', 'xj-mine', 'xj-wx']) mem.set(k, null); location.href = location.pathname; }
+  forget() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('xj-')) mem.set(k, null); } catch {} location.href = location.pathname; }
 };
 
-const content = async k => inflate(await dec(k, await (await fetch('data/locked.txt', {cache:'no-cache'})).text()));
+const content = async k => inflate(await dec(k, await (await fetch(`${root}data/locked${sfx}.txt`, {cache:'no-cache'})).text()));
 const start = async c => {
   Object.assign(window, c); try { await readToken(); } catch { token = null; }
   mem.set('xj-key', b64(raw)); mem.set('xj-lock', JSON.stringify(lock));
   $('#gate').remove(); document.body.classList.remove('locked');
-  const s = document.createElement('script'); s.src = 'app.js'; document.body.append(s);
+  const s = document.createElement('script'); s.src = root + 'app.js'; document.body.append(s);
 };
 const say = t => { const e = $('#g-err'); e.textContent = t; e.hidden = !t; };
 const ask = () => {
@@ -85,5 +88,5 @@ const ask = () => {
   if (saved) try { raw = un(saved); key = await aes(raw); lock = await getLock(); const c = await content(key); return await start(c); } catch { raw = key = null; }
   ask();
 })();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register(root + 'sw.js').catch(() => {});
 }

@@ -2,6 +2,15 @@
 
 A private website for our trip. It has a relief map with every stop, an elevation profile, driving distances and times, weather, food, hotels, bookings and packing. A group password opens it, edits sync between everyone's phones, and it works offline once it has been opened.
 
+## Two plans
+
+| Plan | Address | Locked content | Saved edits (`trip-data` branch) |
+| --- | --- | --- | --- |
+| 11 days, northern Xinjiang | `/` | `data/locked.txt` | `trip.txt` |
+| 12 days, Ili and Sayram Lake | `/ili/` | `data/locked-ili.txt` | `trip-ili.txt` |
+
+Both use the same password and GitHub key. Edits in one never change the other. To add another plan, copy the `ili` folder, change `data-plan` in its `index.html`, and add its content and road files. After re-locking with a new password, turn on syncing from both pages.
+
 ## For the group
 
 1. Open the site and enter the group password once per phone.
@@ -24,8 +33,8 @@ Road, climate and terrain data and the site's code are not encrypted.
 
 | File | What it holds |
 | --- | --- |
-| `data/locked.txt`, `lock.json` | The locked trip content and its key |
-| `data/roads.js`, `data/climate.js`, `data/relief.js` | Road network, typical weather, map bounds |
+| `data/locked*.txt`, `lock.json` | The locked trip content and its key |
+| `data/roads*.js`, `data/climate.js`, `data/relief.js` | Road network, typical weather, map bounds |
 | `lock.js` | Password screen, encryption and storage |
 | `app.js`, `style.css` | The site itself |
 | `tools/lock.mjs` | Opens and closes the locked content for editing on a computer |

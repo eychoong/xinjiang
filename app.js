@@ -28,8 +28,14 @@ const ROAD = {
 const DAYROAD = d => Object.keys(ROAD).filter(k => d.stops.some(s => s.needs === k || s.busIf === k));
 
 /* ---------- trip state: base file + edits ---------- */
+// Wording that differs between plans. The defaults suit the operator-run 11-day trip.
+const TX = {around:'around northern Xinjiang', askTitle:'Ask your operator', checked:'29 December 2026', package:'Your package may already include some of these. Prices are from 2026 guides, not official notices.',
+  staysLede:'Choose one per night. If your operator has already set the hotel, add it here so the map and drive times start from the right door.',
+  foreign:'Foreign passports: not every hotel or guesthouse is registered to take them. Ask before paying, above all in Hemu and on Liuxing Street.', cold:'Hemu and Zhaosu valleys often drop several degrees below this at night. ',
+  papers:['Kanas, Hemu, Sayram Lake, Yining and Nalati are generally open without a border permit.', 'Zhaosu and Xiata sit near the border and guides disagree on whether a permit (边防证) is needed. Ask the operator to confirm in writing.', 'Baihaba is reported closed to foreign visitors, so it is not in the plan.'], ...GUIDE.txt};
+if (TX.nalatiOff) ROAD.nalati.d[1] = TX.nalatiOff;
 let base = clone(window.TRIP), S = clone(base), undo = [], editing = false, view = 'trip';
-const KEY = 'xj-trip-v1';
+const KEY = 'xj-trip-v1' + VAULT.sfx;
 // The plan is split into chunks so that two people editing different days do not overwrite each other.
 const chunks = s => {
   const o = {meta:{title:s.title, zh:s.zh, start:s.start, month:s.month, order:s.days.map(d => d.id)}, packing:s.packing};
@@ -253,7 +259,7 @@ let cur = 0, foodTown = 'all';
 const vTrip = () => {
   const T = S.days.map((_, i) => day(i)), tk = T.reduce((a, c) => a + c.km, 0), td = T.reduce((a, c) => a + c.drive, 0), top = Math.max(...T.map(c => c.top || 0));
   const W = S.days.map((_, i) => weather(i));
-  return `<h1>${esc(S.days.length)} days, ${km(tk)} km around northern Xinjiang</h1>
+  return `<h1>${esc(S.days.length)} days, ${km(tk)} km ${TX.around}</h1>
   <p class="lede">${S.start ? `${fmtD(dateOf(0), {day:'numeric', month:'long'})} to ${fmtD(dateOf(S.days.length - 1), {day:'numeric', month:'long', year:'numeric'})}. ` : ''}Pick a day for its stops, drive times, weather, meals and beds.</p>
   <dl class="figs"><div><dt>Driving</dt><dd>${Math.round(td / 60)} h</dd></div><div><dt>Longest drive</dt><dd>${dur(Math.max(...T.map(c => c.drive)))}<small>Day ${1 + T.findIndex(c => c.drive === Math.max(...T.map(c => c.drive)))}</small></dd></div><div><dt>Highest point</dt><dd>${(Math.round(top / 50) * 50).toLocaleString('en')} m</dd></div><div><dt>Days and nights</dt><dd>${deg(Math.max(...W.map(w => w.hi)))} to ${deg(Math.min(...W.map(w => w.lo)))}<small>warmest and coldest</small></dd></div></dl>
   ${S.start && !editing ? '' : dateForm()}
@@ -320,12 +326,12 @@ const vFood = () => {
   <div class="btns"><button data-a="addfood" data-t="${esc(TOWNS[foodTown] ? foodTown : 'urumqi')}">Add a place to eat</button></div>
   <h2>What to order</h2><ul class="dish">${DISHES.map(d => `<li><b lang="zh">${esc(d[0])}</b><strong>${esc(d[1])}.</strong> ${esc(d[2])}</li>`).join('')}</ul>`;
 };
-const TOWNS_ORDER = ['urumqi', 'nalati', 'tekes', 'zhaosu', 'yining', 'kuitun', 'urho', 'burqin', 'hemu', 'altay'];
+const TOWNS_ORDER = ['urumqi', 'nalati', 'tekes', 'zhaosu', 'xiatav', 'yining', 'qingshuihe', 'sayram', 'jinghe', 'kuitun', 'urho', 'burqin', 'hemu', 'altay'];
 const vStays = () => {
   const nights = S.days.map((d, i) => [d, i]).filter(([d]) => d.stay), b = nights.filter(([d]) => S.hotel[d.id]?.booked).length;
-  return `<h1>${nights.length} nights, ${b ? `${b} booked` : 'none booked yet'}</h1><p class="lede">Choose one per night. If your operator has already set the hotel, add it here so the map and drive times start from the right door.</p>
+  return `<h1>${nights.length} nights, ${b ? `${b} booked` : 'none booked yet'}</h1><p class="lede">${TX.staysLede}</p>
   ${nights.map(([d, i]) => `<h2>Night ${i + 1}, ${esc(place(d.stay[0]).en)} <span lang="zh">${esc(place(d.stay[0]).zh)}</span>${S.start ? ` <span class="small">${dl(i)}</span>` : ''}</h2>${stayRows(i)}`).join('')}
-  <p class="small" style="margin-top:28px">Foreign passports: not every hotel or guesthouse is registered to take them. Ask before paying, above all in Hemu and on Liuxing Street.</p>`;
+  <p class="small" style="margin-top:28px">${TX.foreign}</p>`;
 };
 const tcol = t => t < 5 ? '#4a7fc9' : t < 12 ? '#3f9fb5' : t < 19 ? '#5aa469' : t < 26 ? '#e0b22c' : t < 32 ? '#e58326' : '#d3412c';
 const vWx = () => {
@@ -335,14 +341,14 @@ const vWx = () => {
   <p class="lede">${S.start ? 'The live forecast appears 16 days before each date and refreshes whenever you open this page online.' : `Showing what is typical for ${MONTHS[S.month - 1]}. Set the arrival date for exact dates and the live forecast.`}</p>${dateForm()}
   <div class="wx" style="margin-top:26px"><span class="h">Day</span><span class="h c2">Overnight</span><span class="h">Night low to day high</span><span class="h">Rain</span><span class="h c5">Sun up, down</span>
   ${W.map(({w, c}, i) => `<a href="#day-${i + 1}" style="font-weight:700">Day ${i + 1}<span class="small">${dl(i)}</span></a><span class="c2">${esc(nm({c}))}</span><span style="padding:4px 0"><span class="bar"><i style="left:${X(w.lo)}%;width:${X(w.hi) - X(w.lo)}%;background:linear-gradient(90deg,${tcol(w.lo)},${tcol(w.hi)})"></i><b style="right:${100 - X(w.lo)}%;padding-right:7px">${deg(w.lo)}</b><b style="left:${X(w.hi)}%;padding-left:7px">${deg(w.hi)}</b></span></span><span>${Math.round(w.wet ?? 0)}%</span><span class="c5">${hm(c.sun.rise)}, ${hm(c.sun.set)}</span>`).join('')}</div>
-  <p class="small" style="margin-top:14px;max-width:75ch">${kinds.includes('forecast') ? 'Days in range use the Open-Meteo forecast; rain is the chance on that day. ' : ''}${kinds.includes('past') ? 'Later days average the same week over the last five years from Open-Meteo; rain is the share of days with 1 mm or more. ' : ''}${kinds.includes('typical') ? 'Typical values come from NOAA weather stations since 2006, adjusted by 6.5° per 1,000 m of height. Hemu and Zhaosu valleys often drop several degrees below this at night. ' : ''}Sun times are Beijing time.</p>
+  <p class="small" style="margin-top:14px;max-width:75ch">${kinds.includes('forecast') ? 'Days in range use the Open-Meteo forecast; rain is the chance on that day. ' : ''}${kinds.includes('past') ? 'Later days average the same week over the last five years from Open-Meteo; rain is the share of days with 1 mm or more. ' : ''}${kinds.includes('typical') ? 'Typical values come from NOAA weather stations since 2006, adjusted by 6.5° per 1,000 m of height. ' + TX.cold : ''}Sun times are Beijing time.</p>
   <h2>On the high passes</h2><ul class="cols">${W.filter(({c}) => c.top > 1900 && c.top - ELEV(c.ref) > 700).map(({w, c}) => `<li style="border-top:1px solid var(--line);padding:10px 0"><b>Day ${c.i + 1}, ${(Math.round(c.top / 50) * 50).toLocaleString('en')} m</b><br>About ${deg(w.hi - 6.5 * (c.top - ELEV(c.ref)) / 1000)} at midday. Wind makes it feel colder.</li>`).join('')}</ul>`;
 };
 const vPrep = () => `<h1>Before you go</h1><p class="lede">Bookings, papers, packing and the numbers to call. Ticks are saved${VAULT.on ? ' for everyone in the group' : ' on this phone'}.</p>
   <h2>Book ahead</h2><div class="cols">${GUIDE.book.filter(b => S.days.some(d => d.id === b.day)).map(bookRow).join('')}</div>
-  <h2>Ask your operator</h2><ul class="cols">${GUIDE.ask.map((q, i) => `<li><label class="chk"><input type="checkbox" id="q${i}" data-c="done" data-k="q${i}"${S.done['q' + i] ? ' checked' : ''}><span>${esc(q)}</span></label></li>`).join('')}</ul>
-  <h2>Ticket prices per person, 2026</h2><table class="stack"><thead><tr><th>Place</th><th>Standard</th><th>Upgrade</th><th></th></tr></thead><tbody>${GUIDE.prices.map(p => `<tr><td><b>${esc(p[1])}</b></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${srcLink(p[4])}</td></tr>`).join('')}</tbody></table><p class="small" style="margin-top:8px">Your package may already include some of these. Prices are from 2026 guides, not official notices.</p>
-  <h2>Papers for foreign visitors</h2><ul class="cols t"><li><p>Kanas, Hemu, Sayram Lake, Yining and Nalati are generally open without a border permit.</p></li><li><p>Zhaosu and Xiata sit near the border and guides disagree on whether a permit (边防证) is needed. Ask the operator to confirm in writing.</p></li><li><p>Baihaba is reported closed to foreign visitors, so it is not in the plan.</p></li><li><p class="links">${srcLink('permit')}</p></li></ul>
+  <h2>${TX.askTitle}</h2><ul class="cols">${GUIDE.ask.map((q, i) => `<li><label class="chk"><input type="checkbox" id="q${i}" data-c="done" data-k="q${i}"${S.done['q' + i] ? ' checked' : ''}><span>${esc(q)}</span></label></li>`).join('')}</ul>
+  <h2>Ticket prices per person, 2026</h2><table class="stack"><thead><tr><th>Place</th><th>Standard</th><th>Upgrade</th><th></th></tr></thead><tbody>${GUIDE.prices.map(p => `<tr><td><b>${esc(p[1])}</b></td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${srcLink(p[4])}</td></tr>`).join('')}</tbody></table><p class="small" style="margin-top:8px">${TX.package}</p>
+  <h2>Papers for foreign visitors</h2><ul class="cols t">${TX.papers.map(x => `<li><p>${x}</p></li>`).join('')}<li><p class="links">${srcLink('permit')}</p></li></ul>
   <h2>Packing list</h2><div class="cols">${Object.entries(GUIDE.pack).map(([t, L]) => `<div><h3>${t}</h3>${L.map(([k, x]) => `<label class="chk"><input type="checkbox" id="${k}" data-c="done" data-k="${k}"${S.done[k] ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div>`).join('')}
   <div><h3>Your own items</h3>${S.packing.map((x, i) => `<div style="display:flex;gap:8px;align-items:center"><label class="chk" style="flex:1"><input type="checkbox" id="pk${i}" data-c="done" data-k="own:${esc(x)}"${S.done['own:' + x] ? ' checked' : ''}><span>${esc(x)}</span></label><button class="sm x" data-a="pkdel" data-i="${i}">Remove</button></div>`).join('')}<form data-f="pk" style="display:flex;gap:8px;margin-top:8px"><input id="pk-new" aria-label="New item" placeholder="Add an item"><button>Add</button></form></div></div>
   <h2>Good to know</h2><div class="cols">${GUIDE.know.map(([t, L]) => `<div><h3>${t}</h3><ul class="t">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
@@ -354,7 +360,7 @@ const B = window.RELIEF;
 const map = L.map('map', {zoomControl:false, minZoom:5, maxZoom:17, maxBounds:L.latLngBounds(B).pad(.25), zoomSnap:.25, attributionControl:true, preferCanvas:false});
 map.attributionControl.setPrefix(false).addAttribution('Roads © OpenStreetMap contributors. Terrain: Mapzen, AWS');
 L.control.zoom({position:'bottomright'}).addTo(map);
-const relief = L.imageOverlay('assets/relief.webp', B).addTo(map), lay = L.layerGroup().addTo(map), roadsL = L.layerGroup();
+const relief = L.imageOverlay(VAULT.root + 'assets/relief.webp', B).addTo(map), lay = L.layerGroup().addTo(map), roadsL = L.layerGroup();
 { const cv = L.canvas({padding:.3}); for (const e of ED) if (e.c < 5) L.polyline(e.g.map(p => [p[0], p[1]]), {renderer:cv, color:'#fff', weight:e.c < 2 ? 2.4 : 1.5, opacity:.85, interactive:false}).addTo(roadsL); }
 map.on('zoomend', () => map.getZoom() >= 7.75 ? roadsL.addTo(map) : roadsL.remove());
 const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19});
@@ -387,12 +393,13 @@ const drawMap = () => {
     if (view === 'stays') allIds().map(place).filter(p => p.t === 'stay' && p.lat != null).forEach(p => mark(p, Object.values(S.hotel).some(h => h.pick === p.id) ? 'stay' : 'stay dim', '宿', 24));
     const seen = {}; S.days.forEach((d, i) => { if (d.stay) (seen[d.stay[0]] ||= []).push(i + 1); });
     if (view === 'trip') S.days.forEach((_, i) => day(i).live.forEach(s => { if (!seen[s.p] && !s.pl.town) { const q = at(s.pl); marks[s.p] = L.marker([q.lat, q.lon], {icon:icon(pinKind(s.pl), '', 13), title:s.pl.en, alt:s.pl.en}).bindPopup(pop(s.pl)).addTo(lay); } }));
-    const dir = {urumqi:'bottom', nalati:'right', zhaosu:'bottom', yining:'left', kuitun:'top', burqin:'left', hemu:'top', altay:'right'};
+    const dir = {urumqi:'bottom', nalati:'right', zhaosu:'bottom', yining:'left', kuitun:'top', burqin:'left', hemu:'top', altay:'right', tekes:'right', xiatav:'left', sayram:'right', qingshuihe:'left', jinghe:'top'};
     for (const t in seen) mark(place(t), 'stay', seen[t].map((n, i, a) => i ? (n - a[i - 1] === 1 ? '-' : ', ') + n : n).join(''), 28, 800, dir[t] || 'right');
   }
   const f = [view, cur, foodTown, S.days.length, S.roads.duku, S.roads.yizhao, S.roads.ahe].join(); if (f !== lastFit) { lastFit = f; fit(); }
 };
-const fit = () => { let b = bounds; if (view === 'food' && TOWNS[foodTown]) { map.setView([TOWNS[foodTown].lat, TOWNS[foodTown].lon], 11); return; } if (b?.isValid()) map.fitBounds(b, {padding:[34, 44], maxZoom:12, animate:false}); };
+const fit = () => { let b = bounds; if (view === 'food' && TOWNS[foodTown]) { map.setView([TOWNS[foodTown].lat, TOWNS[foodTown].lon], 11); return; } if (b?.isValid()) map.fitBounds(b, {padding:[34, 44], maxZoom:12, animate:false});
+  const v = map.getBounds(), y = la => map.project([la, 85]).y, gap = Math.min(y(v.getSouth()) - y(B[0][0]), y(v.getNorth()) - y(B[1][0])); if (gap > 0) map.panBy([0, -gap], {animate:false}); }; // do not show blank map below the relief image
 
 /* ---------- dialogs ---------- */
 const dlg = $('#dlg'); let form = null, pick = null;
@@ -481,7 +488,7 @@ const act = {
   pickcancel() { endPick(null); },
   pkdel(e) { change(s => { delete s.done['own:' + s.packing[+e.i]]; s.packing.splice(+e.i, 1); }); },
   async copy() { try { await navigator.clipboard.writeText(form.share); toast('Copied.'); } catch { $('#sh').select(); toast('Press and hold the text to copy it.'); } },
-  download() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(diff(S), null, 1)], {type:'application/json'})); a.download = 'trip-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); },
+  download() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(diff(S), null, 1)], {type:'application/json'})); a.download = `trip-backup${VAULT.sfx}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5e3); },
   async import() { try { await load($('#imp').value); dlg.close(); toast('Plan loaded. Undo brings yours back.'); } catch { const e = $('#imp-err'); e.hidden = false; e.textContent = 'That text is not a trip plan. Copy the whole link or backup and paste it again.'; } },
   reset() { dlg.close(); change(s => { const b = clone(base); for (const k in s) delete s[k]; Object.assign(s, b); }); cur = Math.min(cur, S.days.length - 1); toast('Back to the original plan. Undo restores your edits.'); }
 };
@@ -516,7 +523,7 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- render ---------- */
-const footer = () => `<footer><details><summary>Where the information comes from</summary><p>Distances follow real roads. Driving times are estimates for a loaded car without long stops: add time for photos, checkpoints and queues. Rules and prices were gathered from 2026 reports on 29 December 2026 and will change before the 2027 season, so confirm with the operator or the official mini programs.</p><ul>${Object.values(SOURCES).map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></details><p>Roads and places © OpenStreetMap contributors and Overture Maps Foundation. Terrain from Mapzen tiles on AWS. Climate from NOAA GHCN-Daily. Forecast by Open-Meteo.</p></footer>`;
+const footer = () => `<footer><details><summary>Where the information comes from</summary><p>Distances follow real roads. Driving times are estimates for a loaded car without long stops: add time for photos, checkpoints and queues. Rules and prices were gathered from 2026 reports on ${TX.checked} and will change before the 2027 season, so confirm with the operator or the official mini programs.</p><ul>${Object.values(SOURCES).map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></details><p>Roads and places © OpenStreetMap contributors and Overture Maps Foundation. Terrain from Mapzen tiles on AWS. Climate from NOAA GHCN-Daily. Forecast by Open-Meteo.</p></footer>`;
 let shownView = '';
 const render = () => {
   dayCache = new Map(); cur = Math.max(0, Math.min(cur, S.days.length - 1));
@@ -534,7 +541,7 @@ const route = () => {
 addEventListener('hashchange', route); new ResizeObserver(() => { map.invalidateSize(); }).observe($('#map'));
 
 /* ---------- syncing between phones ---------- */
-const SYNCED = 'xj-synced', old = new Set(); let etag = null, sha = null, syncT, running = false, again = false, wait = 15e3, state = '', lastOk = null;
+const SYNCED = 'xj-synced' + VAULT.sfx, old = new Set(); let etag = null, sha = null, syncT, running = false, again = false, wait = 15e3, state = '', lastOk = null;
 const typing = () => { const e = document.activeElement; return dlg.open || pick || (e?.matches?.('textarea,input:not([type=checkbox]):not([type=radio])') && e.value !== e.defaultValue); };
 const STATE = {offline:'Offline. Edits are saved on this phone and sync later.', key:'Syncing has stopped: the GitHub key has expired or was removed. Replace it under Share.', denied:'Syncing has stopped: the GitHub key cannot save. Replace it under Share.', none:'Syncing has stopped: the GitHub key cannot find the saved trip. Replace it under Share.', busy:'Syncing is paused for a few minutes.', server:'GitHub did not answer. Trying again soon.'};
 function showSync() {
@@ -553,13 +560,13 @@ const sync = async () => {
   try {
     if (!VAULT.on) { await VAULT.refresh(); next = 6e4; }
     if (VAULT.on) for (let n = 0; ; n++) {
-      const r = await VAULT.pull(etag), seen = JSON.parse(store.get(SYNCED) || 'null');
+      const seen = JSON.parse(store.get(SYNCED) || 'null'), r = await VAULT.pull(etag, !seen || !Object.keys(seen).length); // a plan nobody has edited has no file yet
       const stale = !r.same && old.has(r.sha); // GitHub can briefly serve the version from before our own save
       const remote = r.same || stale ? seen || {} : isObj(r.data) ? r.data : {};
       if (typing()) { next = 3e3; break; }
       if (!r.same && !stale) { if (sha && sha !== r.sha) old.add(sha); etag = r.etag || null; sha = r.sha; }
       if (!seen && Object.keys(remote).length && Object.keys(diff(S)).length && !same(diff(S), remote)) { // first time on this phone: the group's plan wins
-        store.set('xj-mine', JSON.stringify(diff(S))); const mine = JSON.stringify(S), now = merge(base, remote); undo = [[mine, JSON.stringify(now)]]; adopt(now); toast('Loaded the group’s plan. Undo brings your own edits back for everyone.');
+        store.set('xj-mine' + VAULT.sfx, JSON.stringify(diff(S))); const mine = JSON.stringify(S), now = merge(base, remote); undo = [[mine, JSON.stringify(now)]]; adopt(now); toast('Loaded the group’s plan. Undo brings your own edits back for everyone.');
       } else { const m = merge(base, merge3(full(seen || {}), chunks(S), full(remote))); if (!same(m, S)) adopt(m); }
       const d = diff(S); store.set(SYNCED, JSON.stringify(remote));
       if (!same(d, remote)) {
