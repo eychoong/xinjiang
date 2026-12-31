@@ -1,7 +1,8 @@
 // Keeps the whole site working without signal. Fresh copies are fetched in the background when online.
-const C = 'xj-3';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'lock.js', 'lock.json', 'data/locked.txt', 'ili/', 'data/locked-ili.txt', 'data/roads-ili.js', 'data/climate.js', 'data/roads.js', 'data/relief.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'assets/relief.webp', 'assets/overpass-latin-wght-normal.woff2', 'assets/icon.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+// Raise this number with every release.
+const C = 'xj-4';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'lock.js', 'lock.json', 'data/locked.txt', 'ili/', 'fresh.js', 'data/locked-ili.txt', 'data/roads-ili.js', 'data/climate.js', 'data/roads.js', 'data/relief.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'assets/relief.webp', 'assets/overpass-latin-wght-normal.woff2', 'assets/icon.png'];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, {cache:'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;

@@ -29,7 +29,7 @@ const api = async (path, o = {}, t = token) => {
 };
 const trip = `/contents/${FILE}`;
 const VAULT = window.VAULT = {
-  root, sfx, get on() { return !!token; }, get repo() { return lock.repo; },
+  root, sfx /* VAULT.sfx */, get on() { return !!token; }, get repo() { return lock.repo; },
   // A friend may have unlocked before syncing was turned on, or the key may have been replaced since.
   async refresh() { const l = await getLock(); if (l && l.rev > lock.rev) { const was = lock; lock = l; try { await readToken(); mem.set('xj-lock', JSON.stringify(l)); } catch { lock = was; } } return !!token; },
   async pull(etag, fresh) { let r; try { r = await api(`${trip}?ref=${BRANCH}`, {etag}); } catch (e) { if (e.code === 'none' && fresh) return {data:{}, sha:null}; throw e; } return r.same ? r : {etag:r.etag, sha:r.sha, data:JSON.parse(U.decode(await dec(key, U.decode(un(r.content)))))}; },
@@ -68,6 +68,7 @@ const start = async c => {
   Object.assign(window, c); try { await readToken(); } catch { token = null; }
   mem.set('xj-key', b64(raw)); mem.set('xj-lock', JSON.stringify(lock));
   $('#gate').remove(); document.body.classList.remove('locked');
+  await window.FRESH; // set by fresh.js on pages other than the first plan
   const s = document.createElement('script'); s.src = root + 'app.js'; document.body.append(s);
 };
 const say = t => { const e = $('#g-err'); e.textContent = t; e.hidden = !t; };

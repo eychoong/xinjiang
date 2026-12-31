@@ -1,4 +1,5 @@
 'use strict';
+VAULT.sfx ??= ''; VAULT.root ??= ''; // an older saved lock.js does not set these
 {
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);

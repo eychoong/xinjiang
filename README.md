@@ -37,6 +37,7 @@ Road, climate and terrain data and the site's code are not encrypted.
 | `data/roads*.js`, `data/climate.js`, `data/relief.js` | Road network, typical weather, map bounds |
 | `lock.js` | Password screen, encryption and storage |
 | `app.js`, `style.css` | The site itself |
+| `fresh.js` | Replaces outdated saved scripts on phones that open a newer plan for the first time |
 | `tools/lock.mjs` | Opens and closes the locked content for editing on a computer |
 
 There is no build step. Opening `index.html` straight from disk does not work; serve the folder instead, for example with `python3 -m http.server`.
